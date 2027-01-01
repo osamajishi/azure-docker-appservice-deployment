@@ -1,170 +1,89 @@
-# Containerizing Web Applications on Azure App Service
+# Deploying a Docker Container to Azure App Service
 
-Comprehensive documentation detailing the end-to-end containerization lifecycle: authoring custom Docker specifications, authenticating and publishing images to Azure Container Registry (ACR), provisioning a Linux-hosted Azure App Service environment via Visual Studio Code, and verifying runtime delivery in the Azure Portal.
+## Objective
 
----
+Build a Docker image, push it to Azure Container Registry, and deploy it as a Linux web app on Azure App Service.
 
-## 1. Architecture & Provisioned Resources
+## Resources Created
 
-### Core Infrastructure Topology
+- Container registry `demoregister`, Standard SKU, South Central US, login server `demoregister.azurecr.io`
+- Container repository `dockerdemo` with tag `latest`, based on `mcr.microsoft.com/appsvc/dotnetcore:lts`
+- App Service plan `lab-11193-2297488-4925a3052`, Basic B1, Linux, East US
+- Web app `lab-11193-2297488-4925a305`, custom container, East US
+- Log Analytics workspace `workspace-undefined`
 
-| Resource | Identifier / Name | Specification / Tier | Location |
-| :--- | :--- | :--- | :--- |
-| **Container Registry** | `demoregister` | Standard SKU, Admin Enabled, Login: `demoregister.azurecr.io` | South Central US |
-| **Container Repository** | `dockerdemo` | Tag: `latest`, Base: `mcr.microsoft.com/appsvc/dotnetcore:lts` | South Central US |
-| **App Service Plan** | `lab-11193-2297488-4925a3052` | Basic (B1: 1 Worker), Linux Operating System | East US |
-| **Web App** | `lab-11193-2297488-4925a305` | Custom Container (.NET Core Runtime), Port: `8080` | East US |
-| **Log Analytics** | `workspace-undefined` | PerGB2018 Data Ingestion Sink | East US |
+## Implementation
 
----
+### 1. Create the Dockerfile
 
-### Provisioned Environment Validation
+Defined the container image in a Dockerfile using the ASP.NET Core base image, port 8080, the `ASPNETCORE_URLS` environment variable, and the hosting start entry point.
 
-![Resource Group Inventory](resources.png)
+![Create Dockerfile](images/01-create-dockerfile.png)
 
-*Resource group inventory confirming deployment of the Container Registry, App Service Plan, Web App, and Log Analytics Workspace.*
+### 2. Review the container registry
 
----
+Opened `demoregister` in the Azure Portal and confirmed the Standard pricing plan, login server, and succeeded provisioning state.
 
-## 2. Step-by-Step Implementation
+![Container registry](images/02-container-registry.png)
 
-### Step 1: Author Application Dockerfile
+### 3. Log in to the registry
 
-Defined the container runtime instructions within the project root directory, setting the base ASP.NET Core image, configuring environment variables, and declaring the network port and entry point.
+Authenticated to `demoregister.azurecr.io` with `docker login` from Git Bash. The login succeeded.
 
-* **Base Image:** `mcr.microsoft.com/appsvc/dotnetcore:lts`
-* **Exposed Port:** `8080`
-* **Host Binding:** `ASPNETCORE_URLS="http://*:${PORT}"`
-* **Execution Command:** `ENTRYPOINT ["dotnet", "/defaulthome/hostingstart/hostingstart.dll"]`
+![Docker login](images/03-docker-login.png)
 
-![Create Dockerfile](create-image-dockerfile.png)
+### 4. Build the container image
 
-*Initial authoring of runtime requirements and environment variables within the Dockerfile.*
+Built the image from the Dockerfile in Visual Studio Code and tagged it for the registry repository.
 
----
+![Build container image](images/04-build-container-image.png)
 
-### Step 2: Configure Azure Container Registry
+### 5. Verify the local image
 
-Validated the Azure Container Registry target instance in the Azure Portal to confirm health status, tier properties, and registry credentials before remote push operations.
+Confirmed `demoregister.azurecr.io/dockerdemo:latest` was present in Docker Desktop, image ID `4d0671583aee`, size 1.08 GB.
 
-* **Registry Name:** `demoregister`
-* **Login Server:** `demoregister.azurecr.io`
-* **Pricing Plan:** Standard
-* **Provisioning State:** Succeeded
+![Verify local image](images/05-verify-local-image.png)
 
-![Verify Registry](container-registry.png)
+### 6. Push the image to the registry
 
-*Inspecting the essentials pane and login server endpoint for the Azure Container Registry.*
+Pushed the tagged image to Azure Container Registry from the Visual Studio Code terminal.
 
----
+![Push container image](images/06-push-container-image.png)
 
-### Step 3: Authenticate Terminal via Docker CLI
+### 7. Verify the registry repository
 
-Opened a local Git Bash shell and executed authentication against the Azure Container Registry endpoint using admin credentials to enable remote pushes.
+Confirmed the `dockerdemo` repository was present in the `demoregister` repositories view in the Azure Portal.
 
-* **Target Endpoint:** `demoregister.azurecr.io`
-* **Authentication Method:** Docker CLI (`docker login`)
-* **Output State:** Login Succeeded
+![Verify registry repository](images/07-verify-registry-repository.png)
 
-![Docker Login](git-bash-docker-login.png)
+### 8. Create the web app
 
-*Authenticating terminal session against the remote Azure Container Registry.*
+Created the Linux App Service plan and the containerized web app from Visual Studio Code using the Azure App Service extension.
 
----
+![Create web app](images/08-create-web-app.png)
 
-### Step 4: Build and Tag Container Image
+### 9. Review the deployed resources
 
-Triggered the local container build through the Visual Studio Code Docker extension, creating a container image tagged for the target remote repository.
+Reviewed the resource group to confirm the container registry, App Service plan, web app, and Log Analytics workspace were deployed.
 
-* **Build Target:** `./Dockerfile`
-* **Image Tag:** `demoregister.azurecr.io/dockerdemo:latest`
-* **Workspace:** Visual Studio Code Docker Tools
+![Resource group resources](images/09-resource-group-resources.png)
 
-![Build Image](build-image.png)
+### 10. Review the web app
 
-*Building the application container image using the Visual Studio Code Docker interface.*
+Opened the web app in the Azure Portal and confirmed it was Running on Linux with the Dotnetcore 8.0 runtime stack on the Basic B1 plan.
 
----
+![Web app overview](images/10-web-app-overview.png)
 
-### Step 5: Verify Local Container Image in Docker Desktop
+## Validation
 
-Inspected the local Docker engine storage through Docker Desktop to confirm that the tagged artifact compiled cleanly and was ready for network transmission.
+Opened the web app default domain in a browser. The Azure App Service landing page loaded, confirming the web app was running and reachable over HTTPS.
 
-* **Image Repository:** `demoregister.azurecr.io/dockerdemo`
-* **Tag:** `latest`
-* **Image ID:** `4d0671583aee`
-* **Image Size:** `1.08 GB`
+![Validate web app](images/11-validate-web-app.png)
 
-![Verify Local Docker Image](docker-image-verify.png)
+## Key Learnings
 
-*Reviewing the compiled image details and size footprint in Docker Desktop.*
-
----
-
-### Step 6: Push Container Image to Registry
-
-Pushed the packaged container layers from the local development workstation to the remote Azure Container Registry repository via the integrated terminal and extension controls.
-
-* **Registry Target:** `demoregister`
-* **Repository:** `dockerdemo`
-* **Network Protocol:** HTTPS / Docker Registry API v2
-
-![Push Docker Image](push-docker-image.png)
-
-*Uploading container image layers to demoregister.azurecr.io.*
-
----
-
-### Step 7: Confirm Image Ingestion in Container Registry
-
-Navigated to the repository view of `demoregister` in the Azure Portal to verify that the image layers successfully persisted in cloud storage.
-
-* **Registry:** `demoregister`
-* **Published Repository:** `dockerdemo`
-* **Tag Available:** `latest`
-
-![Verify Repository](verify-dockerdemo.png)
-
-*Confirming the ingested dockerdemo repository within the Azure Container Registry repositories blade.*
-
----
-
-### Step 8: Provision App Service Plan and Web App via VS Code
-
-Used the Azure App Service extension in Visual Studio Code to provision the underlying Linux App Service plan and the containerized Web App directly from the editor.
-
-* **App Service Plan Created:** `lab-11193-2297488-4925a3052`
-* **Web App Created:** `lab-11193-2297488-4925a305`
-* **Target Resource Group:** Active deployment group
-
-![Create Web Service App](create-web-service-app.png)
-
-*Provisioning Azure App Service infrastructure using Visual Studio Code Azure Tools.*
-
----
-
-### Step 9: Inspect Web App Configuration in Azure Portal
-
-Reviewed the essentials pane of the provisioned Web App inside the Azure Portal to confirm runtime assignment, operational status, and compute tier binding.
-
-* **Runtime Stack:** `Dotnetcore - 8.0`
-* **Operating System:** Linux
-* **Assigned Plan:** `lab-11193-2297488-4925a3052 (B1: 1)`
-* **Operational Status:** Running
-
-![Verify Web App](verify-web-app.png)
-
-*Inspecting properties, hosting plan, and default domain configuration on the Web App.*
-
----
-
-### Step 10: Validate Web Application Ingress Endpoint
-
-Navigated to the assigned default domain in a web browser to confirm public reachability, HTTPS termination, and successful platform responsiveness.
-
-* **Endpoint URL:** `https://lab-11193-2297488-4925a305-ggambgeucggrbqhq.eastus-01.azurewebsites.net`
-* **Response:** Azure App Service Default Landing Page (.NET Runtime)
-
-![Web App Validation](web-app-validation.png)
-
-*Browser confirmation demonstrating successful HTTP response from the Azure App Service instance.*
+- Writing a Dockerfile for an ASP.NET Core container
+- Azure Container Registry login, push, and repository management
+- Building and tagging Docker images in Visual Studio Code
+- Deploying a custom container to a Linux App Service plan
+- Validating a web app through its default domain
